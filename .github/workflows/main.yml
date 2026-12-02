@@ -5,22 +5,17 @@ permissions:
 
 on:
   schedule:
-    - cron: '0 0 * * *'
-  workflow_dispatch:
-
-concurrency:
-  group: sync-vendor-exynos9820
-  cancel-in-progress: false
+    - cron: '0 0 * * *' # 每天北京时间早上 8:00 自动运行一次
+  workflow_dispatch: # 支持手动点击 Run workflow 随时运行
 
 jobs:
   sync_latest_from_upstream:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
-    if: ${{ github.repository_owner == shturl.cc/U3 }}
+    if: ${{ github.repository_owner == github.actor }}
 
     steps:
       - name: Checkout target repo
-        uses: actions/checkout@v5
+        uses: actions/checkout@v7
         with:
           token: ${{ secrets.GITHUB_TOKEN }}
           fetch-depth: 0
@@ -31,42 +26,30 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
 
+          # 1. 添加原作者 upstream 仓库
           git remote add upstream https://github.com/Rocky7842/proprietary_vendor_samsung_exynos9820-common.git
-          git fetch upstream
-          git fetch origin
 
+          # 2. 获取原作者所有分支的最新更新
+          git fetch upstream
+
+          # 3. 定义你需要同步的两个分支
           TARGET_BRANCHES=("lineage-24.0")
 
+          # 4. 循环遍历并逐个分支合并推送
           for branch in "${TARGET_BRANCHES[@]}"; do
             echo "=========================================="
             echo "正在同步分支: ${branch}"
             echo "=========================================="
 
-            if ! git rev-parse --verify --quiet "origin/${branch}" >/dev/null; then
-              echo "::error::origin/${branch} 不存在，跳过"
-              exit 1
-            fi
-            if ! git rev-parse --verify --quiet "upstream/${branch}" >/dev/null; then
-              echo "::error::upstream/${branch} 不存在，上游可能改名或已删除该分支"
-              exit 1
-            fi
+            # 切换到对应分支（如果本地没有则创建并追踪远程）
+            git checkout -B "${branch}" "origin/${branch}" || git checkout -b "${branch}"
 
-            git checkout -B "${branch}" "origin/${branch}"
-
-            if ! git merge "upstream/${branch}" --no-edit; then
-              echo "::error::分支 ${branch} 合并冲突，未推送。请本地执行 git fetch upstream && git merge upstream/${branch} 手动解决"
+            # 合并原作者的同名分支
+            if git merge "upstream/${branch}" --no-edit; then
+              echo "分支 ${branch} 合并成功，正在推送到你的 Fork 仓库..."
+              git push origin "${branch}"
+            else
+              echo "ERROR: 分支 ${branch} 存在代码冲突，跳过该分支推送，请手动检查。"
               git merge --abort || true
-              exit 1
             fi
-
-            if git diff --quiet "origin/${branch}" "${branch}"; then
-              echo "分支 ${branch} 无更新，跳过推送"
-              continue
-            fi
-
-            git push origin "${branch}" || {
-              echo "::error::推送 ${branch} 失败（远端可能被其他途径更新过）"
-              exit 1
-            }
-            echo "分支 ${branch} 已同步并推送"
           done
