@@ -5,8 +5,8 @@ permissions:
 
 on:
   schedule:
-    - cron: '0 0 * * *' # 每天北京时间 08:00
-  workflow_dispatch: # 支持手动 Run workflow
+    - cron: '0 0 * * *'
+  workflow_dispatch:
 
 concurrency:
   group: sync-vendor-exynos9820
@@ -16,7 +16,7 @@ jobs:
   sync_latest_from_upstream:
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    if: ${{ github.repository_owner == shturl.cc/Qo }}
+    if: ${{ github.repository_owner == shturl.cc/U3 }}
 
     steps:
       - name: Checkout target repo
