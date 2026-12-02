@@ -1,4 +1,4 @@
-name: proprietary_vendor_samsung_exynos9820-common
+name:proprietary_vendor_samsung_exynos9820-common
 
 permissions:
   contents: write
